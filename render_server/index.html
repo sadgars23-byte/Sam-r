@@ -1,0 +1,1096 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Operator Server Console</title>
+  <style>
+    :root {
+      --bg: #0f1117;
+      --panel: #161922;
+      --input: #12141c;
+      --border: #2e3648;
+      --text: #e6ebf2;
+      --muted: #9aa5b8;
+      --accent: #3b82f6;
+      --accent-hover: #2563eb;
+      --green: #34d399;
+      --amber: #fbbf24;
+      --red: #fca5a5;
+      --mono: ui-monospace, SFMono-Regular, Consolas, "Liberation Mono", Menlo, monospace;
+      --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    }
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      height: 100%;
+      background: var(--bg);
+      color: var(--text);
+      font-family: var(--sans);
+      font-size: 14px;
+    }
+    .app {
+      display: flex;
+      flex-direction: column;
+      height: 100vh;
+      overflow: hidden;
+    }
+    .topbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+      padding: 8px 12px;
+      background: var(--panel);
+      border-bottom: 1px solid var(--border);
+    }
+    .brand {
+      font-weight: 700;
+      color: #cfe0ff;
+      margin-right: 4px;
+      white-space: nowrap;
+    }
+    .id-group {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    label {
+      color: var(--muted);
+      font-size: 12px;
+      font-weight: 600;
+    }
+    input[type="text"], input[type="password"], input[type="url"], textarea {
+      background: var(--input);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      font-family: var(--mono);
+      outline: none;
+    }
+    input[type="text"]:focus, input[type="password"]:focus, input[type="url"]:focus, textarea:focus {
+      border-color: var(--accent);
+    }
+    #devIdInput {
+      width: 148px;
+      padding: 6px 9px;
+      font-size: 14px;
+      letter-spacing: 0.5px;
+    }
+    button {
+      background: #222838;
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 6px 11px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.12s, border-color 0.12s;
+    }
+    button:hover:not(:disabled) {
+      background: #2b3347;
+      border-color: #44506b;
+    }
+    button:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+    button.primary {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #fff;
+    }
+    button.primary:hover:not(:disabled) {
+      background: var(--accent-hover);
+      border-color: var(--accent-hover);
+    }
+    button.warn {
+      background: #3b2d14;
+      border-color: #78591e;
+      color: #fde68a;
+    }
+    button.warn:hover:not(:disabled) {
+      background: #4e3b18;
+    }
+    button.mcq {
+      min-width: 48px;
+      padding: 6px 14px;
+      font-size: 14px;
+      font-weight: 700;
+    }
+    .spacer { flex: 1; }
+    .status-pill {
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 700;
+      border: 1px solid var(--border);
+      background: #1a1f2c;
+      color: var(--amber);
+      white-space: nowrap;
+    }
+    .status-pill.ok { color: var(--green); border-color: rgba(52,211,153,0.4); background: rgba(16,185,129,0.12); }
+    .status-pill.err { color: var(--red); border-color: rgba(252,165,165,0.4); background: rgba(239,68,68,0.12); }
+    .settings-drawer {
+      display: none;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+      padding: 8px 12px;
+      background: #131620;
+      border-bottom: 1px solid var(--border);
+    }
+    .settings-drawer.open { display: flex; }
+    #backendInput { flex: 1; min-width: 240px; padding: 5px 8px; font-size: 13px; }
+    #tokenInput { width: 160px; padding: 5px 8px; font-size: 13px; }
+
+    .main {
+      flex: 1;
+      display: grid;
+      grid-template-columns: 58% 42%;
+      min-height: 0;
+    }
+    .left-pane {
+      display: flex;
+      flex-direction: column;
+      border-right: 1px solid var(--border);
+      padding: 10px;
+      min-height: 0;
+    }
+    .sub-nav {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 6px;
+      margin-bottom: 8px;
+    }
+    .sub-meta {
+      margin-left: auto;
+      color: var(--muted);
+      font-size: 12px;
+      font-family: var(--mono);
+    }
+    .stage {
+      flex: 1;
+      min-height: 0;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      overflow: auto;
+      position: relative;
+      padding: 8px;
+      gap: 10px;
+    }
+    .stage-question {
+      display: none;
+      width: 100%;
+      margin: 0;
+      padding: 12px 14px;
+      background: var(--input);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      color: var(--text);
+      font-family: var(--mono);
+      font-size: 13.5px;
+      line-height: 1.5;
+      white-space: pre-wrap;
+      word-break: break-word;
+      align-self: stretch;
+      flex: 1;
+      overflow: auto;
+    }
+    .stage-question.visible { display: block; }
+    .stage img {
+      max-width: 100%;
+      max-height: 100%;
+      object-fit: contain;
+      cursor: zoom-in;
+      display: none;
+    }
+    .stage img.visible { display: block; }
+    .stage-empty {
+      color: var(--muted);
+      text-align: center;
+      padding: 20px;
+      line-height: 1.5;
+    }
+
+    .right-pane {
+      display: flex;
+      flex-direction: column;
+      padding: 10px;
+      gap: 8px;
+      min-height: 0;
+    }
+    .pane-title {
+      font-weight: 600;
+      color: #c8d2e4;
+      font-size: 13px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .feed {
+      flex: 1;
+      min-height: 120px;
+      background: var(--input);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px;
+      overflow-y: auto;
+      font-family: var(--mono);
+      font-size: 13px;
+      line-height: 1.45;
+    }
+    .feed-info {
+      color: var(--muted);
+      white-space: pre-wrap;
+    }
+    .feed-entry {
+      padding-bottom: 8px;
+      margin-bottom: 8px;
+      border-bottom: 1px dashed #252c3b;
+    }
+    .feed-entry:last-child { border-bottom: none; margin-bottom: 0; }
+    .feed-head {
+      display: flex;
+      justify-content: space-between;
+      font-size: 11px;
+      margin-bottom: 3px;
+    }
+    .tag-cap { color: #7dd3fc; font-weight: 700; }
+    .tag-ans { color: var(--green); font-weight: 700; }
+    .tag-q { color: var(--amber); font-weight: 700; }
+    .tag-rep { color: #f472b6; font-weight: 700; }
+    .feed-time { color: var(--muted); }
+    .feed-body { white-space: pre-wrap; word-break: break-word; color: var(--text); }
+
+    .mcq-row {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    #inputBox {
+      width: 100%;
+      height: 98px;
+      resize: vertical;
+      padding: 8px 10px;
+      font-size: 13px;
+      line-height: 1.4;
+    }
+    .actions-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+    .actions-row button {
+      padding: 9px 12px;
+    }
+
+    .lightbox {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(5, 7, 11, 0.92);
+      z-index: 999;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      cursor: zoom-out;
+    }
+    .lightbox.open { display: flex; }
+    .lightbox img {
+      max-width: 98vw;
+      max-height: 96vh;
+      object-fit: contain;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+    }
+
+    @media (max-width: 900px) {
+      .app { height: auto; min-height: 100vh; overflow: auto; }
+      .main { grid-template-columns: 1fr; }
+      .left-pane { border-right: none; border-bottom: 1px solid var(--border); min-height: 320px; }
+      .stage { min-height: 260px; }
+      .feed { min-height: 220px; max-height: 360px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <header class="topbar">
+      <span class="brand">Server Console</span>
+      <div class="id-group">
+        <label for="devIdInput">Client ID:</label>
+        <input id="devIdInput" type="text" placeholder="419-241-003" autocomplete="off" spellcheck="false" />
+        <button id="btnConnect" class="primary">Connect</button>
+      </div>
+      <span id="backendSummary" style="color: var(--muted); font-size: 12px; font-family: var(--mono);"></span>
+      <div class="spacer"></div>
+      <span id="connBadge" class="status-pill">Enter Client ID</span>
+      <button id="btnSound" title="Toggle new-capture sound alert">Sound: ON</button>
+      <button id="btnSettings" title="Configure Render Backend URL / Auth Token">Backend</button>
+      <button id="btnClear">Clear</button>
+    </header>
+
+    <section id="settingsDrawer" class="settings-drawer">
+      <label for="backendInput">Render Backend URL:</label>
+      <input id="backendInput" type="url" placeholder="https://your-relay.onrender.com" autocomplete="off" />
+      <label for="tokenInput">Token (optional):</label>
+      <input id="tokenInput" type="password" placeholder="optional X-Auth-Token" autocomplete="off" />
+      <button id="btnSaveSettings" class="primary">Save</button>
+    </section>
+
+    <main class="main">
+      <section class="left-pane">
+        <div class="sub-nav">
+          <button id="btnPrevSub">&lt; Q</button>
+          <button id="btnNextSub">Q &gt;</button>
+          <button id="btnPrevFrm">&lt; Frame</button>
+          <button id="btnNextFrm">Frame &gt;</button>
+          <button id="btnCopyQ" title="Copy detected question & options">Copy Q</button>
+          <span id="subMeta" class="sub-meta">No questions yet</span>
+        </div>
+        <div class="stage">
+          <pre id="questionTextBox" class="stage-question"></pre>
+          <img id="previewImg" alt="Captured Client Screen" />
+          <div id="stageEmpty" class="stage-empty">
+            Detected questions &amp; options from <code>runtime.exe</code> (UI Automation) will appear here and in the Chat Box automatically.
+          </div>
+        </div>
+      </section>
+
+      <section class="right-pane">
+        <div class="pane-title">
+          <span>Chat Box &mdash; Questions, Replies &amp; Answers</span>
+          <span style="color: var(--muted); font-size: 11px;">Ctrl+Enter = Send Answer</span>
+        </div>
+        <div id="feedBox" class="feed"></div>
+        <div class="mcq-row">
+          <button id="btnOptA" class="mcq">A</button>
+          <button id="btnOptB" class="mcq">B</button>
+          <button id="btnOptC" class="mcq">C</button>
+          <button id="btnOptD" class="mcq">D</button>
+        </div>
+        <textarea id="inputBox" placeholder="Type answer / code (Ctrl+Enter to send) or clarification question..."></textarea>
+        <div class="actions-row">
+          <button id="btnAnswer" class="primary">Send Answer (Alt+F)</button>
+          <button id="btnQuestion" class="warn">Ask Question</button>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <div id="lightbox" class="lightbox" title="Click or press Esc to close">
+    <img id="lightboxImg" alt="Zoomed Screenshot" />
+  </div>
+
+  <script src="./config.js"></script>
+  <script>
+    (() => {
+      "use strict";
+
+      const $ = (id) => document.getElementById(id);
+      const devIdInput = $("devIdInput");
+      const btnConnect = $("btnConnect");
+      const connBadge = $("connBadge");
+      const backendSummary = $("backendSummary");
+      const btnSound = $("btnSound");
+      const btnSettings = $("btnSettings");
+      const btnClear = $("btnClear");
+      const settingsDrawer = $("settingsDrawer");
+      const backendInput = $("backendInput");
+      const tokenInput = $("tokenInput");
+      const btnSaveSettings = $("btnSaveSettings");
+
+      const btnPrevSub = $("btnPrevSub");
+      const btnNextSub = $("btnNextSub");
+      const btnPrevFrm = $("btnPrevFrm");
+      const btnNextFrm = $("btnNextFrm");
+      const btnCopyQ = $("btnCopyQ");
+      const subMeta = $("subMeta");
+      const questionTextBox = $("questionTextBox");
+      const previewImg = $("previewImg");
+      const stageEmpty = $("stageEmpty");
+      const lightbox = $("lightbox");
+      const lightboxImg = $("lightboxImg");
+
+      const feedBox = $("feedBox");
+      const inputBox = $("inputBox");
+      const btnAnswer = $("btnAnswer");
+      const btnQuestion = $("btnQuestion");
+      const btnOptA = $("btnOptA");
+      const btnOptB = $("btnOptB");
+      const btnOptC = $("btnOptC");
+      const btnOptD = $("btnOptD");
+
+      const state = {
+        backendUrl: "",
+        token: "",
+        deviceId: "",
+        connectGen: 0,
+        connectedRelay: false,
+        clientOnline: false,
+        clientEverSeen: false,
+        clientAgeSec: -1,
+        relayErr: "",
+        afterSub: 0,
+        afterEvt: 0,
+        submissions: [],
+        events: [],
+        selSubIdx: 0,
+        selFrameIdx: 0,
+        unackedLocal: [],
+        sendQueue: [],
+        sendingNow: false,
+        soundOn: true,
+        pollAbort: null,
+      };
+
+      function normalizeDeviceId(raw) {
+        return String(raw || "").toUpperCase().replace(/[^A-Z0-9]/g, "");
+      }
+
+      function formatDeviceId(norm) {
+        if (norm.length === 9) {
+          return `${norm.slice(0, 3)}-${norm.slice(3, 6)}-${norm.slice(6, 9)}`;
+        }
+        return norm;
+      }
+
+      function nowTimeStr() {
+        const d = new Date();
+        const pad = (n) => String(n).padStart(2, "0");
+        return `${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
+      }
+
+      function isSameOriginHostable() {
+        const proto = window.location.protocol;
+        const host = window.location.hostname;
+        if (proto !== "http:" && proto !== "https:") return false;
+        if (host.endsWith(".vercel.app")) return false;
+        return true;
+      }
+
+      function sanitizeBaseUrl(url) {
+        let u = String(url || "").trim().replace(/\/+$/, "");
+        if (u && !/^https?:\/\//i.test(u)) u = "https://" + u;
+        return u;
+      }
+
+      function loadInitialSettings() {
+        const params = new URLSearchParams(window.location.search);
+        const qBackend = sanitizeBaseUrl(params.get("backend") || "");
+        const lsBackend = sanitizeBaseUrl(localStorage.getItem("sr_backend_url") || "");
+        const cfgBackend = sanitizeBaseUrl((window.RELAY_CONFIG && window.RELAY_CONFIG.backendUrl) || "");
+        const fallback = isSameOriginHostable() ? window.location.origin : "";
+
+        state.backendUrl = qBackend || lsBackend || cfgBackend || fallback;
+        state.token = localStorage.getItem("sr_auth_token") ||
+                      (window.RELAY_CONFIG && window.RELAY_CONFIG.defaultToken) || "";
+
+        backendInput.value = state.backendUrl;
+        tokenInput.value = state.token;
+
+        const savedId = normalizeDeviceId(params.get("id") || localStorage.getItem("sr_last_client_id") || "");
+        if (savedId) devIdInput.value = formatDeviceId(savedId);
+
+        if (!state.backendUrl) {
+          settingsDrawer.classList.add("open");
+        }
+        updateBackendLabel();
+      }
+
+      function updateBackendLabel() {
+        if (!state.backendUrl) {
+          backendSummary.textContent = "Backend: Not Set (click Backend above)";
+          backendSummary.style.color = "#fbbf24";
+        } else {
+          try {
+            const u = new URL(state.backendUrl);
+            backendSummary.textContent = `Relay: ${u.host}`;
+          } catch {
+            backendSummary.textContent = `Relay: ${state.backendUrl}`;
+          }
+          backendSummary.style.color = "#9aa5b8";
+        }
+      }
+
+      function playAlertChime() {
+        if (!state.soundOn) return;
+        try {
+          const AudioCtx = window.AudioContext || window.webkitAudioContext;
+          if (!AudioCtx) return;
+          const ctx = new AudioCtx();
+          const now = ctx.currentTime;
+          [880, 1174].forEach((freq, idx) => {
+            const osc = ctx.createOscillator();
+            const gain = ctx.createGain();
+            osc.type = "sine";
+            osc.frequency.value = freq;
+            gain.gain.setValueAtTime(0.06, now + idx * 0.09);
+            gain.gain.exponentialRampToValueAtTime(0.0001, now + idx * 0.09 + 0.14);
+            osc.connect(gain);
+            gain.connect(ctx.destination);
+            osc.start(now + idx * 0.09);
+            osc.stop(now + idx * 0.09 + 0.15);
+          });
+          setTimeout(() => { ctx.close().catch(() => {}); }, 500);
+        } catch {
+          // Ignore audio restrictions before user gesture
+        }
+      }
+
+      function buildHeaders() {
+        const h = { "Content-Type": "application/json" };
+        if (state.token) h["X-Auth-Token"] = state.token;
+        return h;
+      }
+
+      async function fetchWithTimeout(url, options, timeoutMs) {
+        const ac = new AbortController();
+        const outerSignal = options.signal;
+        const onOuterAbort = () => ac.abort();
+        if (outerSignal) {
+          if (outerSignal.aborted) ac.abort();
+          else outerSignal.addEventListener("abort", onOuterAbort, { once: true });
+        }
+        const timer = setTimeout(() => ac.abort(), timeoutMs);
+        try {
+          return await fetch(url, { ...options, signal: ac.signal });
+        } finally {
+          clearTimeout(timer);
+          if (outerSignal) outerSignal.removeEventListener("abort", onOuterAbort);
+        }
+      }
+
+      function renderStatus() {
+        connBadge.className = "status-pill";
+        if (!state.backendUrl) {
+          connBadge.textContent = "Set Render URL";
+        } else if (!state.deviceId) {
+          connBadge.textContent = "Enter Client ID";
+        } else if (state.relayErr) {
+          connBadge.textContent = state.relayErr;
+          connBadge.classList.add("err");
+        } else if (!state.connectedRelay) {
+          connBadge.textContent = "Waking Server...";
+        } else if (state.clientOnline) {
+          connBadge.textContent = "Client: CONNECTED";
+          connBadge.classList.add("ok");
+        } else if (state.clientEverSeen && state.clientAgeSec >= 0) {
+          connBadge.textContent = `Client: Idle (${state.clientAgeSec}s)`;
+        } else {
+          connBadge.textContent = `Waiting Client (${formatDeviceId(state.deviceId)})`;
+        }
+      }
+
+      function renderPreview() {
+        const subs = state.submissions;
+        if (subs.length === 0) {
+          state.selSubIdx = 0;
+          state.selFrameIdx = 0;
+          questionTextBox.classList.remove("visible");
+          questionTextBox.textContent = "";
+          previewImg.classList.remove("visible");
+          previewImg.removeAttribute("src");
+          stageEmpty.style.display = "block";
+          subMeta.textContent = "No questions yet";
+          btnPrevSub.disabled = true;
+          btnNextSub.disabled = true;
+          btnPrevFrm.disabled = true;
+          btnNextFrm.disabled = true;
+          btnCopyQ.disabled = true;
+          return;
+        }
+
+        if (state.selSubIdx >= subs.length) state.selSubIdx = subs.length - 1;
+        if (state.selSubIdx < 0) state.selSubIdx = 0;
+        const sub = subs[state.selSubIdx];
+        const qText = typeof sub.question_text === "string" ? sub.question_text.trim() : "";
+        const frames = Array.isArray(sub.images) ? sub.images : [];
+        if (state.selFrameIdx >= frames.length) state.selFrameIdx = 0;
+
+        const frameMeta = frames.length > 0 ? `Frame ${state.selFrameIdx + 1}/${frames.length} ` : "";
+        subMeta.textContent = `Q #${sub.id}/${subs.length} [${String(sub.mode || "universal").toUpperCase()}] ${frameMeta}(${sub.time_str || ""})`;
+        btnPrevSub.disabled = state.selSubIdx <= 0;
+        btnNextSub.disabled = state.selSubIdx >= subs.length - 1;
+        btnPrevFrm.disabled = state.selFrameIdx <= 0;
+        btnNextFrm.disabled = state.selFrameIdx >= frames.length - 1;
+        btnCopyQ.disabled = !qText;
+
+        let anyVisible = false;
+        if (qText) {
+          questionTextBox.textContent = qText;
+          questionTextBox.classList.add("visible");
+          anyVisible = true;
+        } else {
+          questionTextBox.classList.remove("visible");
+          questionTextBox.textContent = "";
+        }
+
+        const b64 = frames[state.selFrameIdx] || "";
+        if (b64 && /^[A-Za-z0-9+/=]+$/.test(b64)) {
+          const dataUri = `data:image/jpeg;base64,${b64}`;
+          if (previewImg.getAttribute("src") !== dataUri) {
+            previewImg.src = dataUri;
+          }
+          previewImg.classList.add("visible");
+          questionTextBox.style.flex = qText ? "0 0 auto" : "";
+          questionTextBox.style.maxHeight = qText ? "40%" : "";
+          anyVisible = true;
+        } else {
+          previewImg.classList.remove("visible");
+          previewImg.removeAttribute("src");
+          questionTextBox.style.flex = "1";
+          questionTextBox.style.maxHeight = "";
+        }
+        stageEmpty.style.display = anyVisible ? "none" : "block";
+      }
+
+      function renderFeed() {
+        feedBox.textContent = "";
+        if (state.events.length === 0) {
+          const div = document.createElement("div");
+          div.className = "feed-info";
+          if (!state.backendUrl) {
+            div.textContent =
+              "1. Click 'Backend' above and paste your fixed Render URL (e.g. https://screen-relay.onrender.com).\n" +
+              "2. Enter the Client ID shown in runtime.exe and click Connect.";
+          } else if (!state.deviceId) {
+            div.textContent =
+              `Relay: ${state.backendUrl}\n\n` +
+              "Type the Client ID shown in runtime.exe into the box above and click Connect.\n" +
+              "Works across any Wi-Fi or mobile hotspot with no VPN.";
+          } else {
+            div.textContent =
+              `Relay: ${state.backendUrl}\n` +
+              `Paired Client ID: ${formatDeviceId(state.deviceId)}\n\n` +
+              "Waiting for runtime.exe to send detected Question & Options into Chat Box (Auto UIA or Alt + M / 8 / 9 / 0)...";
+          }
+          feedBox.appendChild(div);
+          return;
+        }
+
+        for (const ev of state.events) {
+          const entry = document.createElement("div");
+          entry.className = "feed-entry";
+
+          const head = document.createElement("div");
+          head.className = "feed-head";
+
+          const tag = document.createElement("span");
+          if (ev.kind === "client_question") {
+            tag.className = "tag-cap";
+            tag.textContent = `[DETECTED QUESTION #${ev.ref_sub_id}]`;
+          } else if (ev.kind === "submission") {
+            tag.className = "tag-cap";
+            tag.textContent = `[CLIENT PHOTO #${ev.ref_sub_id}]`;
+          } else if (ev.kind === "server_answer") {
+            tag.className = "tag-ans";
+            tag.textContent = "[SENT ANSWER -> Alt+F Ready]";
+          } else if (ev.kind === "server_question") {
+            tag.className = "tag-q";
+            tag.textContent = "[ASKED QUESTION]";
+          } else if (ev.kind === "client_reply") {
+            tag.className = "tag-rep";
+            tag.textContent = "[CLIENT REPLY]";
+          } else {
+            tag.textContent = "[EVENT]";
+          }
+
+          const tm = document.createElement("span");
+          tm.className = "feed-time";
+          tm.textContent = ev.time_str || "";
+
+          head.appendChild(tag);
+          head.appendChild(tm);
+
+          const body = document.createElement("div");
+          body.className = "feed-body";
+          body.textContent = ev.text || "";
+
+          entry.appendChild(head);
+          entry.appendChild(body);
+          feedBox.appendChild(entry);
+        }
+        feedBox.scrollTop = feedBox.scrollHeight;
+      }
+
+      function renderAll() {
+        renderStatus();
+        renderPreview();
+        renderFeed();
+      }
+
+      async function pumpSendQueue() {
+        if (state.sendingNow) return;
+        state.sendingNow = true;
+        try {
+          while (state.sendQueue.length > 0) {
+            const job = state.sendQueue.shift();
+            if (job.gen !== state.connectGen || !state.backendUrl || !job.deviceId) continue;
+
+            const path = job.isClear
+              ? `/api/server/clear?device_id=${encodeURIComponent(job.deviceId)}`
+              : `/api/server/send?device_id=${encodeURIComponent(job.deviceId)}`;
+            const payload = job.isClear
+              ? { device_id: job.deviceId }
+              : { device_id: job.deviceId, kind: job.kind, time_str: job.time_str, text: job.text };
+
+            let lastErr = "";
+            for (let attempt = 0; attempt < 3; ++attempt) {
+              if (job.gen !== state.connectGen) break;
+              try {
+                const resp = await fetchWithTimeout(`${state.backendUrl}${path}`, {
+                  method: "POST",
+                  headers: buildHeaders(),
+                  body: JSON.stringify(payload),
+                }, 65000);
+                if (resp.ok) {
+                  lastErr = "";
+                  break;
+                }
+                lastErr = `HTTP ${resp.status}`;
+              } catch (e) {
+                lastErr = e && e.name === "AbortError" ? "Timeout" : "Network Error";
+              }
+              await new Promise((r) => setTimeout(r, 800));
+            }
+            if (lastErr && job.gen === state.connectGen) {
+              state.relayErr = lastErr;
+              renderStatus();
+            }
+          }
+        } finally {
+          state.sendingNow = false;
+        }
+      }
+
+      function queueSendResponse(kind, text) {
+        if (!text || !text.trim()) return;
+        if (!state.deviceId) {
+          state.relayErr = "Connect Client ID first";
+          renderStatus();
+          return;
+        }
+        const nowStr = nowTimeStr();
+        const evKind = kind === "question" ? "server_question" : "server_answer";
+
+        state.events.push({
+          id: `local_${Date.now()}_${Math.random()}`,
+          kind: evKind,
+          mode: "",
+          ref_sub_id: 0,
+          time_str: nowStr,
+          text,
+        });
+        if (state.events.length > 150) state.events.shift();
+        state.unackedLocal.push({ kind: evKind, text });
+
+        state.sendQueue.push({
+          gen: state.connectGen,
+          deviceId: state.deviceId,
+          isClear: false,
+          kind,
+          text,
+          time_str: nowStr,
+        });
+        renderFeed();
+        pumpSendQueue();
+      }
+
+      function sendInputBox(kind) {
+        const val = inputBox.value;
+        if (!val || !val.trim()) return;
+        queueSendResponse(kind, val);
+        inputBox.value = "";
+        inputBox.focus();
+      }
+
+      function clearHistory() {
+        state.submissions = [];
+        state.events = [];
+        state.unackedLocal = [];
+        state.selSubIdx = 0;
+        state.selFrameIdx = 0;
+        if (state.deviceId && state.backendUrl) {
+          state.sendQueue.push({
+            gen: state.connectGen,
+            deviceId: state.deviceId,
+            isClear: true,
+          });
+          pumpSendQueue();
+        }
+        renderAll();
+      }
+
+      async function runPollLoop(myGen, devId, ac) {
+        while (myGen === state.connectGen && !ac.signal.aborted) {
+          try {
+            if (!state.connectedRelay) {
+              const cResp = await fetchWithTimeout(
+                `${state.backendUrl}/api/connect?device_id=${encodeURIComponent(devId)}`,
+                {
+                  method: "POST",
+                  headers: buildHeaders(),
+                  body: JSON.stringify({ device_id: devId, reset: false }),
+                  signal: ac.signal,
+                },
+                65000
+              );
+              if (myGen !== state.connectGen || ac.signal.aborted) break;
+              if (!cResp.ok) {
+                state.relayErr = cResp.status === 401 ? "Invalid Token (401)" : `Relay HTTP ${cResp.status}`;
+                renderStatus();
+                await new Promise((r) => setTimeout(r, 2000));
+                continue;
+              }
+              const cData = await cResp.json();
+              if (myGen !== state.connectGen || ac.signal.aborted) break;
+              state.connectedRelay = true;
+              state.relayErr = "";
+              state.clientOnline = Boolean(cData.client_online);
+              if (state.clientOnline) state.clientEverSeen = true;
+              renderStatus();
+            }
+
+            const uUrl = `${state.backendUrl}/api/server/updates?device_id=${encodeURIComponent(devId)}` +
+                         `&after_sub=${state.afterSub}&after_evt=${state.afterEvt}` +
+                         `&client_online=${state.clientOnline ? 1 : 0}`;
+            const uResp = await fetchWithTimeout(
+              uUrl,
+              { method: "GET", headers: buildHeaders(), signal: ac.signal },
+              45000
+            );
+            if (myGen !== state.connectGen || ac.signal.aborted) break;
+            if (!uResp.ok) {
+              state.connectedRelay = false;
+              state.relayErr = uResp.status === 401 ? "Invalid Token (401)" : `Relay HTTP ${uResp.status}`;
+              renderStatus();
+              await new Promise((r) => setTimeout(r, 2000));
+              continue;
+            }
+
+            const data = await uResp.json();
+            if (myGen !== state.connectGen || ac.signal.aborted) break;
+
+            state.connectedRelay = true;
+            state.relayErr = "";
+            state.clientOnline = Boolean(data.client_online);
+            if (data.client_ever_seen) state.clientEverSeen = true;
+            if (typeof data.last_client_age_sec === "number") state.clientAgeSec = data.last_client_age_sec;
+
+            let gotNewSub = false;
+            if (Array.isArray(data.submissions)) {
+              for (const s of data.submissions) {
+                const sid = Number(s.id || 0);
+                if (!sid || sid <= state.afterSub) continue;
+                state.afterSub = sid;
+                const hasText = typeof s.question_text === "string" && s.question_text.trim().length > 0;
+                const hasImgs = Array.isArray(s.images) && s.images.length > 0;
+                if (hasText || hasImgs) {
+                  state.submissions.push(s);
+                  if (state.submissions.length > 15) state.submissions.shift();
+                  gotNewSub = true;
+                }
+              }
+            }
+
+            let gotNewEvt = false;
+            if (Array.isArray(data.events)) {
+              for (const ev of data.events) {
+                const eid = Number(ev.id || 0);
+                if (!eid || eid <= state.afterEvt) continue;
+                state.afterEvt = eid;
+
+                const idx = state.unackedLocal.findIndex((u) => u.kind === ev.kind && u.text === ev.text);
+                if (idx >= 0) {
+                  state.unackedLocal.splice(idx, 1);
+                  continue;
+                }
+                state.events.push(ev);
+                if (state.events.length > 150) state.events.shift();
+                gotNewEvt = true;
+              }
+            }
+
+            renderStatus();
+            if (gotNewSub) {
+              state.selSubIdx = state.submissions.length - 1;
+              state.selFrameIdx = 0;
+              renderPreview();
+              playAlertChime();
+            }
+            if (gotNewEvt) {
+              renderFeed();
+            }
+          } catch (e) {
+            if (myGen !== state.connectGen || ac.signal.aborted) break;
+            state.connectedRelay = false;
+            state.relayErr = e && e.name === "AbortError" ? "Relay Timeout" : "Cannot Reach Relay";
+            renderStatus();
+            await new Promise((r) => setTimeout(r, 2000));
+          }
+        }
+      }
+
+      function connectClientId() {
+        const norm = normalizeDeviceId(devIdInput.value);
+        if (!norm) {
+          state.relayErr = "Enter Client ID first";
+          renderStatus();
+          return;
+        }
+        devIdInput.value = formatDeviceId(norm);
+        localStorage.setItem("sr_last_client_id", norm);
+
+        if (!state.backendUrl) {
+          settingsDrawer.classList.add("open");
+          backendInput.focus();
+          renderStatus();
+          renderFeed();
+          return;
+        }
+
+        if (state.pollAbort) {
+          state.pollAbort.abort();
+          state.pollAbort = null;
+        }
+
+        state.connectGen += 1;
+        state.deviceId = norm;
+        state.connectedRelay = false;
+        state.clientOnline = false;
+        state.clientEverSeen = false;
+        state.clientAgeSec = -1;
+        state.relayErr = "";
+        state.afterSub = 0;
+        state.afterEvt = 0;
+        state.submissions = [];
+        state.events = [];
+        state.unackedLocal = [];
+        state.sendQueue = [];
+        state.selSubIdx = 0;
+        state.selFrameIdx = 0;
+
+        renderAll();
+
+        const ac = new AbortController();
+        state.pollAbort = ac;
+        runPollLoop(state.connectGen, norm, ac);
+      }
+
+      btnConnect.addEventListener("click", connectClientId);
+      devIdInput.addEventListener("keydown", (e) => {
+        if (e.key === "Enter") {
+          e.preventDefault();
+          connectClientId();
+        }
+      });
+
+      btnSettings.addEventListener("click", () => {
+        settingsDrawer.classList.toggle("open");
+      });
+
+      btnSaveSettings.addEventListener("click", () => {
+        const cleanUrl = sanitizeBaseUrl(backendInput.value);
+        state.backendUrl = cleanUrl;
+        state.token = tokenInput.value || "";
+        localStorage.setItem("sr_backend_url", cleanUrl);
+        localStorage.setItem("sr_auth_token", state.token);
+        updateBackendLabel();
+        settingsDrawer.classList.remove("open");
+        if (state.deviceId) connectClientId();
+        else renderAll();
+      });
+
+      btnSound.addEventListener("click", () => {
+        state.soundOn = !state.soundOn;
+        btnSound.textContent = `Sound: ${state.soundOn ? "ON" : "OFF"}`;
+        if (state.soundOn) playAlertChime();
+      });
+
+      btnClear.addEventListener("click", clearHistory);
+
+      btnPrevSub.addEventListener("click", () => {
+        if (state.selSubIdx > 0) {
+          state.selSubIdx -= 1;
+          state.selFrameIdx = 0;
+          renderPreview();
+        }
+      });
+      btnNextSub.addEventListener("click", () => {
+        if (state.selSubIdx < state.submissions.length - 1) {
+          state.selSubIdx += 1;
+          state.selFrameIdx = 0;
+          renderPreview();
+        }
+      });
+      btnPrevFrm.addEventListener("click", () => {
+        if (state.selFrameIdx > 0) {
+          state.selFrameIdx -= 1;
+          renderPreview();
+        }
+      });
+      btnNextFrm.addEventListener("click", () => {
+        const sub = state.submissions[state.selSubIdx];
+        const len = sub && Array.isArray(sub.images) ? sub.images.length : 0;
+        if (state.selFrameIdx < len - 1) {
+          state.selFrameIdx += 1;
+          renderPreview();
+        }
+      });
+
+      btnCopyQ.addEventListener("click", async () => {
+        const txt = questionTextBox.textContent || "";
+        if (!txt) return;
+        try {
+          await navigator.clipboard.writeText(txt);
+          const orig = btnCopyQ.textContent;
+          btnCopyQ.textContent = "Copied!";
+          setTimeout(() => { btnCopyQ.textContent = orig; }, 1200);
+        } catch {}
+      });
+
+      btnOptA.addEventListener("click", () => queueSendResponse("answer", "A"));
+      btnOptB.addEventListener("click", () => queueSendResponse("answer", "B"));
+      btnOptC.addEventListener("click", () => queueSendResponse("answer", "C"));
+      btnOptD.addEventListener("click", () => queueSendResponse("answer", "D"));
+      btnAnswer.addEventListener("click", () => sendInputBox("answer"));
+      btnQuestion.addEventListener("click", () => sendInputBox("question"));
+
+      inputBox.addEventListener("keydown", (e) => {
+        if (e.ctrlKey && e.key === "Enter") {
+          e.preventDefault();
+          sendInputBox("answer");
+        }
+      });
+
+      previewImg.addEventListener("click", () => {
+        if (!previewImg.src) return;
+        lightboxImg.src = previewImg.src;
+        lightbox.classList.add("open");
+      });
+      lightbox.addEventListener("click", () => lightbox.classList.remove("open"));
+      window.addEventListener("keydown", (e) => {
+        if (e.key === "Escape") lightbox.classList.remove("open");
+      });
+
+      loadInitialSettings();
+      renderAll();
+
+      const params = new URLSearchParams(window.location.search);
+      if (params.get("id") && state.backendUrl) {
+        connectClientId();
+      }
+    })();
+  </script>
+</body>
+</html>

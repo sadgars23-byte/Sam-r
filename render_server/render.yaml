@@ -1,0 +1,9 @@
+services:
+  - type: web
+    name: screen-relay-backend
+    runtime: node
+    plan: free
+    rootDir: render_server
+    buildCommand: ""
+    startCommand: npm start
+    healthCheckPath: /health
